@@ -47,3 +47,5 @@ $("pick").onclick = () => $("file").click(); $("file").onchange = e => e.target.
 fetch("samples/list.json").then(r => r.json()).then(l => l.forEach(s => { const b = document.createElement("button"); b.style.backgroundImage = `url(samples/${s.f})`; b.title = b.ariaLabel = s.t; b.onclick = async () => photo(await (await fetch("samples/" + s.f)).blob(), s.y); $("smp").append(b); }));
 fetch("results.html").then(r => r.text()).then(t => $("tables").innerHTML = t);
 W.postMessage({ t: "init" });
+// load the 24 photo sheets ahead of time so the grid never shows empty tiles
+for (let d = 0; d < 24; d++) (window.__sheets ??= []).push(Object.assign(new Image(), { src: `data/day${String(d).padStart(2, "0")}.jpg` }));

@@ -5,7 +5,7 @@ A leaf-disease app that has to earn the right to answer. Working proof of concep
 - `web/` the demo. Serve it with any static server: `cd web && python3 -m http.server`. Everything runs in the browser.
 - `analysis/test_plan.md`, `analysis/test_plan_2.md` the tests and pass marks, committed before each run.
 - `analysis/gate.py` the photo gate, `analysis/test_new_place.py` tests 1 and 2, `analysis/simulate_district.py` test 3, `analysis/ablation_same_labels.py` the same-labels control (added after seeing the results).
-- `analysis/test_plan_3.md`, `analysis/simulate_two_photo_rule.py` the final rule on new photo orders, `analysis/strict_groups.py` the stricter duplicate check.
+- `analysis/test_plan_3.md`, `analysis/simulate_two_photo_rule.py` the final rule on new photo orders, `analysis/strict_groups.py` the stricter duplicate check. The "independent review" named in that plan was done by a separate AI agent.
 - `analysis/out/` result files. Every number in the report is read from them.
 - `test_web.py` headless check that the page runs and matches Python.
 
