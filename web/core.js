@@ -1,4 +1,5 @@
-// The gate, the classifier and the district rule. Same definitions as analysis/gate.py and analysis/simulate_district.py.
+// The gate, the classifier and the district rule. Same definitions as analysis/gate.py, analysis/simulate_district.py
+// and analysis/simulate_by_disease.py (the final rule, checked by analysis/check_demo_rules.py).
 export const DIM = 384, C = 30, W = 3;
 export const CLASSES = ["healthy", "alternaria", "mosaic", "scab", "rust", "black_rot"];
 export const NAMES = { healthy: "Looks healthy", alternaria: "Alternaria leaf blotch", mosaic: "Apple mosaic", scab: "Apple scab", rust: "Cedar apple rust", black_rot: "Black rot" };
@@ -53,25 +54,42 @@ export function build(ref, XL, yL, start, warm) {
   const n = {}; yL.forEach(c => n[c] = (n[c] ?? 0) + 1); const own = yL.length >= 25 && Math.min(...Object.values(n)) >= 5;
   if (!own && start) return { ...s, td: start.td, tc: start.tc, own: false };
   const cal = own ? yL.map((_, i) => nb + i) : ref.us; s.td = quantile(cal.map(i => near(T, i, yT[i], T, yT, i).d), .05);
-  const f = folds(cal.map(i => yT[i])), c = [];
-  for (let k = 0; k < 5; k++) { const out = new Set(cal.filter((_, j) => f[j] === k)), tr = [...yT.keys()].filter(i => !out.has(i)), q = train(rows(T, tr), tr.map(i => yT[i]), Float64Array.from(tr, i => w[i]), m, 60); for (const i of out) { const o = q.cl.indexOf(yT[i]); c.push(o < 0 ? 0 : probs(q, T, i)[o]); } }
-  s.tc = quantile(c, .05); s.own = own; return s;
+  const f = folds(cal.map(i => yT[i])), c = [], cy = [];
+  for (let k = 0; k < 5; k++) { const out = new Set(cal.filter((_, j) => f[j] === k)), tr = [...yT.keys()].filter(i => !out.has(i)), q = train(rows(T, tr), tr.map(i => yT[i]), Float64Array.from(tr, i => w[i]), m, 60); for (const i of out) { const o = q.cl.indexOf(yT[i]); cy.push(yT[i]); c.push(o < 0 ? 0 : probs(q, T, i)[o]); } }
+  s.tc = quantile(c, .05); s.own = own; if (own) { s.cv = c; s.cvY = cy; } return s;
 }
-export function ask(s, X, i) { const p = probs(s.m, X, i), c = p.indexOf(Math.max(...p)), name = s.m.cl[c], r = near(X, i, name, s.T, s.yT); return { name, conf: p[c], dist: r.d, refs: r.refs, okDist: r.d >= s.td, okConf: p[c] >= s.tc, pass: r.d >= s.td && p[c] >= s.tc }; }
+export function ask(s, X, i) { const p = probs(s.m, X, i), c = p.indexOf(Math.max(...p)), name = s.m.cl[c], r = near(X, i, name, s.T, s.yT); return { name, p: Object.fromEntries(s.m.cl.map((v, j) => [v, p[j]])), conf: p[c], dist: r.d, refs: r.refs, okDist: r.d >= s.td, okConf: p[c] >= s.tc, pass: r.d >= s.td && p[c] >= s.tc }; }
 // District rule: unlock at 45 of the last 50 recorded answers right; after unlocking check 20 %; lock again below 80 % of the last 50 checked (at least 20).
-export const RULE = { need: 45, of: 50, check: .2, relock: .8, min: 20, twoOf: 5 };
+export const RULE = { need: 45, of: 50, check: .2, relock: .8, min: 20, twoOf: 5, labels: 30, last: 20, right: 18, catch: .1, fallback: .05 };
+const tally = v => v.reduce((n, c) => (n[c] = (n[c] ?? 0) + 1, n), {});
+// Opening disease by disease: every disease the expert has named here stays closed until it has 30 local labels and 18 of its
+// last 20 gate-passing, expert-named photos were right. While closed, a photo with p >= cut of being it goes to the expert.
+export function closedDiseases(sys, count, rec) {
+  return Object.keys(count).map(Number).flatMap(c => {
+    const h = (rec[c] ?? []).slice(-RULE.last), right = h.filter(Boolean).length; if (count[c] >= RULE.labels && h.length >= RULE.last && right >= RULE.right) return [];
+    const q = sys.cv ? sys.cv.filter((_, i) => sys.cvY[i] === c) : [];
+    return [{ c, labels: count[c], seen: h.length, right, cut: q.length >= 5 ? quantile(q, RULE.catch) : RULE.fallback }];
+  });
+}
 // Second scenario: mosaic is held back for 8 days, then makes up 15 of every 50 photos.
 export function lateMosaic(y) { const M = [], O = []; y.forEach((c, i) => (c === 2 ? M : O).push(i)); const o = O.slice(0, 400); let s = 7; const r = n => (s = (s * 16807) % 2147483647) % n; for (let d = 0; d < 7; d++) { const t = [...M.slice(d * 15, d * 15 + 15), ...O.slice(400 + d * 35, 435 + d * 35)]; for (let i = t.length - 1; i > 0; i--) { const j = r(i + 1); [t[i], t[j]] = [t[j], t[i]]; } o.push(...t); } return o; }
 export class District {
-  constructor(ref, X, y, rnd, start, order) { Object.assign(this, { ref, X, y, rnd, start, order: order ?? y.map((_, i) => i), fresh: {}, sys: start, open: false, hist: [], chk: [], L: [], day: 0, r: 0, log: [] }); }
+  constructor(ref, X, y, rnd, start, order) { Object.assign(this, { ref, X, y, rnd, start, order: order ?? y.map((_, i) => i), ask, build, rec: {}, fresh: {}, sys: start, open: false, hist: [], chk: [], L: [], day: 0, r: 0, log: [] }); }
   step() {
-    const d = this.day, ix = this.order.slice(d * 50, d * 50 + 50), ph = ix.map(i => { const a = ask(this.sys, this.X, i), ok = a.name === this.y[i]; let toExpert = true, toGrower = false; if (this.open) { const c = this.rnd[this.r++] < RULE.check; toGrower = a.pass; toExpert = !a.pass || c; } return { i, ...a, ok, toExpert, toGrower }; }), wasOpen = this.open;
-    if (wasOpen) ph.forEach(p => p.pass && p.toExpert && this.chk.push(p.ok)); else ph.forEach(p => p.pass && this.hist.push(p.ok));
-    ph.forEach(p => p.toExpert && this.L.push(p.i)); this.sys = build(this.ref, rows(this.X, this.L), this.L.map(i => this.y[i]), this.start, this.sys.m);
-    const last = this.hist.slice(-50), right = last.filter(Boolean).length, cl = this.chk.slice(-50), cnt = {}; let event = null, why = null; this.L.forEach(i => cnt[this.y[i]] = (cnt[this.y[i]] ?? 0) + 1);
+    const d = this.day, ix = this.order.slice(d * 50, d * 50 + 50), closed = closedDiseases(this.sys, tally(this.L.map(i => this.y[i])), this.rec), wasOpen = this.open;
+    const ph = ix.map(i => {
+      const a = this.ask(this.sys, this.X, i), ok = a.name === this.y[i], held = closed.filter(x => a.p[x.c] >= x.cut).sort((u, v) => a.p[v.c] - a.p[u.c])[0]?.c, send = a.pass && held === undefined;
+      let toExpert = true, toGrower = false; if (this.open) { const c = this.rnd[this.r++] < RULE.check; toGrower = send; toExpert = !send || c; }
+      return { i, ...a, ok, held, toExpert, toGrower };
+    });
+    // the district count uses the photo gate alone; re-checks count only answers the app actually sent
+    if (wasOpen) ph.forEach(p => p.toGrower && p.toExpert && this.chk.push(p.ok)); else ph.forEach(p => p.pass && this.hist.push(p.ok));
+    ph.forEach(p => p.toExpert && p.pass && (this.rec[this.y[p.i]] ??= []).push(p.ok));
+    ph.forEach(p => p.toExpert && this.L.push(p.i)); this.sys = this.build(this.ref, rows(this.X, this.L), this.L.map(i => this.y[i]), this.start, this.sys.m);
+    const last = this.hist.slice(-50), right = last.filter(Boolean).length, cl = this.chk.slice(-50), cnt = tally(this.L.map(i => this.y[i])); let event = null, why = null;
     const nw = Object.keys(cnt).filter(c => (this.fresh[c] ?? 0) < RULE.twoOf && cnt[c] - (this.fresh[c] ?? 0) >= 2);
     if (!this.open && last.length >= 50 && right >= RULE.need) { this.open = true; this.chk = []; this.fresh = cnt; event = "unlock"; } else if (this.open && nw.length) { this.open = false; this.hist = []; event = "lock"; why = +nw[0]; } else if (this.open && cl.length >= RULE.min && cl.filter(Boolean).length / cl.length < RULE.relock) { this.open = false; this.hist = []; event = "lock"; }
-    this.day++; const e = { day: this.day, wasOpen, open: this.open, event, why, right, seen: last.length, chk: cl.length, chkRight: cl.filter(Boolean).length, labels: this.L.length, answered: ph.filter(p => p.toGrower).length, wrong: ph.filter(p => p.toGrower && !p.ok).length, noLockWrong: ph.filter(p => p.pass && !p.ok).length, photos: ph }; this.log.push(e); return e;
+    this.day++; const e = { day: this.day, wasOpen, open: this.open, event, why, right, seen: last.length, chk: cl.length, chkRight: cl.filter(Boolean).length, labels: this.L.length, closed: closedDiseases(this.sys, cnt, this.rec), answered: ph.filter(p => p.toGrower).length, wrong: ph.filter(p => p.toGrower && !p.ok).length, noLockWrong: ph.filter(p => p.pass && !p.ok).length, photos: ph }; this.log.push(e); return e;
   }
 }
 export function decode(buf, meta) { const q = new Int16Array(buf), X = Float32Array.from(q, v => v * meta.scale), nb = meta.n_base; return { ref: { X: X.subarray(0, nb * DIM), y: meta.y.slice(0, nb), us: [...Array(nb).keys()].filter(i => meta.src[i] === 1) }, X: X.subarray(nb * DIM), y: meta.y.slice(nb) }; }
