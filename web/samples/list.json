@@ -1,0 +1,37 @@
+[
+ {
+  "f": "alternaria_691.jpg",
+  "y": "alternaria",
+  "t": "Kashmir photo, expert label: alternaria"
+ },
+ {
+  "f": "alternaria_1025.jpg",
+  "y": "alternaria",
+  "t": "Kashmir photo, expert label: alternaria"
+ },
+ {
+  "f": "mosaic_2049.jpg",
+  "y": "mosaic",
+  "t": "Kashmir photo, expert label: mosaic"
+ },
+ {
+  "f": "mosaic_2778.jpg",
+  "y": "mosaic",
+  "t": "Kashmir photo, expert label: mosaic"
+ },
+ {
+  "f": "healthy_4206.jpg",
+  "y": "healthy",
+  "t": "Kashmir photo, expert label: healthy"
+ },
+ {
+  "f": "healthy_5595.jpg",
+  "y": "healthy",
+  "t": "Kashmir photo, expert label: healthy"
+ },
+ {
+  "f": "cup.jpg",
+  "y": "none",
+  "t": "Drawing of a coffee cup, not a leaf"
+ }
+]

@@ -1,0 +1,17 @@
+{
+ "kashmir": {
+  "wrong_without_lock": 4.033333333333333,
+  "wrong_with_lock": 2.1666666666666665,
+  "answered_without_lock": 93.78333333333333
+ },
+ "china": {
+  "wrong_without_lock": 15.00909090909091,
+  "wrong_with_lock": 8.48181818181818,
+  "answered_without_lock": 94.3818181818182
+ },
+ "us2021": {
+  "wrong_without_lock": 13.434999999999999,
+  "wrong_with_lock": 8.14,
+  "answered_without_lock": 96.16
+ }
+}
