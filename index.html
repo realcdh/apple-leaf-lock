@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>I Can't Tell: an apple leaf check that has to earn the right to answer</title>
+<meta name="description" content="Working proof of concept for the NeuraViz AI Challenge 2026-27. Runs in your browser; photos never leave it.">
+<style>
+:root{--ink:#17211b;--mute:#5c6a62;--line:#d5ddd8;--soft:#f0f4f1;--leaf:#1d5c3a;--bad:#b3261e;--wait:#9a6400;--waitbg:#fdf3dc;--badbg:#fbe9e7;--okbg:#e3f1e8}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:#fff}
+main,header>div,footer{max-width:1120px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);padding:28px 0 0}h1{font-size:clamp(26px,4vw,38px);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em;text-wrap:balance}
+header p{max-width:68ch;margin:0 0 18px;color:var(--mute)}h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}h3{font-size:16px;margin:0 0 6px}
+nav{display:flex;gap:4px;flex-wrap:wrap}nav button{border:0;background:none;padding:10px 14px;font:inherit;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;cursor:pointer}nav button[aria-selected=true]{color:var(--leaf);border-color:var(--leaf)}
+section{padding:24px 0 40px}section[hidden]{display:none}.lede{max-width:70ch;color:var(--mute);margin:0 0 18px}
+.btn{font:inherit;font-weight:600;padding:10px 18px;border-radius:8px;border:1px solid var(--leaf);background:var(--leaf);color:#fff;cursor:pointer}.btn.alt{background:#fff;color:var(--leaf)}.btn:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #7fb497;outline-offset:2px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}.bar .st{color:var(--mute);font-size:14px}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start}@media(max-width:860px){.cols{grid-template-columns:1fr}}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px}@media(max-width:560px){.grid{grid-template-columns:repeat(5,1fr)}}
+.ph{aspect-ratio:1;border:0;padding:0;border-radius:5px;background-color:var(--soft);background-size:1000% 500%;position:relative;cursor:pointer;overflow:hidden}
+.ph i{position:absolute;inset:auto 0 0 0;height:7px}.ph.right i{background:#2f9e62}.ph.wrong i{background:var(--bad)}.ph.wait i{background:repeating-linear-gradient(90deg,#e0a526 0 5px,#fff 5px 7px)}.ph.wrong{box-shadow:0 0 0 2px var(--bad)}.ph[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin:10px 0 18px}.key b{display:inline-block;width:18px;height:7px;margin-right:6px;vertical-align:middle}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}.lock{font-size:20px;font-weight:700}.lock.no{color:var(--wait)}.lock.yes{color:var(--leaf)}.card.no{background:var(--waitbg);border-color:#ecd9a6}.card.yes{background:var(--okbg);border-color:#bfdccb}
+.meter{height:12px;background:#fff;border:1px solid var(--line);border-radius:6px;position:relative;margin:12px 0 4px}.meter s{display:block;height:100%;background:var(--leaf);border-radius:5px 0 0 5px;width:0;transition:width .3s}.meter u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+.small{font-size:13px;color:var(--mute)}.num{display:grid;grid-template-columns:1fr 1fr;gap:12px}.num b{display:block;font-size:26px;line-height:1.1;font-variant-numeric:tabular-nums}
+svg text{font:12px ui-sans-serif,system-ui,sans-serif;fill:var(--mute)}table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--mute);font-weight:600}td.n,th.n{text-align:right}.scroll{overflow-x:auto}
+.ans{font-size:24px;font-weight:700;line-height:1.2;margin:0 0 4px}.refs{display:flex;gap:6px;margin-top:6px}.refs div{width:56px;height:56px;border-radius:5px;background-color:var(--soft);background-size:1000% 500%;font-size:10px;line-height:1.15;color:var(--mute);display:flex;align-items:center;justify-content:center;text-align:center;padding:3px}
+.chk{display:grid;grid-template-columns:20px 1fr;gap:4px 8px;margin:10px 0;font-size:14px}.drop{border:2px dashed var(--line);border-radius:12px;padding:20px;text-align:center}.drop.over{border-color:var(--leaf);background:var(--okbg)}
+#prev{max-width:100%;max-height:340px;border-radius:10px;display:block;margin:0 auto 12px}.smp{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.smp button{width:72px;height:72px;border:0;border-radius:8px;background-size:cover;cursor:pointer}
+.fail{color:var(--bad);font-weight:700}.pass{color:var(--leaf);font-weight:700}footer{border-top:1px solid var(--line);padding-top:16px;padding-bottom:40px;font-size:13px;color:var(--mute)}footer a,main a{color:var(--leaf)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div><h1>An apple leaf check that has to earn the right to answer</h1>
+<p>Disease apps answer with confidence in orchards they have never seen. This one starts every new district locked. An expert answers first, the app learns from those answers, and it opens only after getting 45 of its last 50 right.</p>
+<nav role="tablist"><button role="tab" data-s="run" aria-selected="true">Open a new district</button><button role="tab" data-s="one" aria-selected="false">Check one photo</button><button role="tab" data-s="res" aria-selected="false">What the tests showed</button></nav></div></header>
+<main>
+<section id="run"><h2>Kashmir, 50 photos a day</h2><p class="lede">The model has seen laboratory and US orchard photos, but no Kashmir photo, and it has no idea that Alternaria or mosaic exist. Press Next day. Each day it is retrained here, in your browser, on what the expert named.</p>
+<div class="bar"><button class="btn" id="next" disabled>Next day</button><button class="btn alt" id="play" disabled>Play all 24 days</button><button class="btn alt" id="again" disabled>Start over</button><span class="st" id="st" aria-live="polite">Loading reference photos…</span></div>
+<div class="cols"><div><h3 id="gt">Day 1 is waiting</h3><div class="grid" id="grid"></div>
+<div class="key"><span><b style="background:#2f9e62"></b>app answered, right</span><span><b style="background:var(--bad)"></b>app answered, wrong</span><span><b style="background:repeating-linear-gradient(90deg,#e0a526 0 5px,#fff 5px 7px)"></b>grower gets the expert's answer</span></div>
+<h3>Wrong answers that reached growers, running total</h3><div id="chart"></div></div>
+<aside><div class="card no" id="lc"><div class="lock no" id="lk">District locked</div><div id="lt" class="small">Every photo goes to the expert.</div><div class="meter"><s id="ms"></s><u id="tick" style="left:90%"></u></div><div class="small" id="mt">0 of the last 50 right. 45 needed.</div></div>
+<div class="card num"><div><b id="n1">0</b><span class="small">photos so far</span></div><div><b id="n2">0</b><span class="small">expert labels used</span></div><div><b id="n3">0</b><span class="small">wrong answers sent to growers</span></div><div><b id="n4">0</b><span class="small">if the app had never been locked*</span></div></div>
+<div class="card" id="det"><h3>One photo</h3><p class="small">Pick any photo in the grid to see what the app thought and why.</p></div><p class="small">* Same model and same labels, without the lock.</p></aside></div></section>
+<section id="one" hidden><h2>Check one photo</h2><p class="lede">Use your own apple leaf photo or a sample. The model (24 MB) downloads once and runs on this device, so the photo is never uploaded.</p>
+<div class="cols"><div><div class="drop" id="drop"><img id="prev" alt="" hidden><input type="file" id="file" accept="image/*" hidden><button class="btn" id="pick">Choose a photo</button><p class="small" style="margin:10px 0 0">or drop one here</p></div><div class="smp" id="smp"></div><p class="small">Samples: Kashmir orchard photos the app has not been trained on, and one photo that is not a leaf.</p></div>
+<aside><div class="card" id="ores" aria-live="polite"><h3>Result</h3><p class="small" id="ost">No photo yet.</p></div></aside></div></section>
+<section id="res" hidden><h2>What the tests showed</h2><p class="lede">I wrote down each test and its pass mark before running it. The first one failed, and that failure is why the district lock exists.</p><div id="tables"></div></section>
+</main>
+<footer>Donghyeon Cheon, Sejong University. Final-stage proof of concept, NeuraViz AI Challenge 2026–27. This is a research prototype and never recommends a pesticide or a dose. Kashmir photos: Yatoo and Sharma (2024), <a href="https://doi.org/10.17632/9m2dcb5mmr.3">CC BY 4.0</a>, cropped and resized. Image model: DINOv2-small, Apache 2.0, int8 export by onnx-community.</footer>
+<script type="module" src="app.js"></script></body></html>
