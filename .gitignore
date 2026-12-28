@@ -1,4 +1,4 @@
-analysis/out/features_*.npz
-analysis/out/abl.log
+analysis/out/features_int8.npz
+analysis/out/*.log
 __pycache__/
 .DS_Store

@@ -59,16 +59,19 @@ export function build(ref, XL, yL, start, warm) {
 }
 export function ask(s, X, i) { const p = probs(s.m, X, i), c = p.indexOf(Math.max(...p)), name = s.m.cl[c], r = near(X, i, name, s.T, s.yT); return { name, conf: p[c], dist: r.d, refs: r.refs, okDist: r.d >= s.td, okConf: p[c] >= s.tc, pass: r.d >= s.td && p[c] >= s.tc }; }
 // District rule: unlock at 45 of the last 50 recorded answers right; after unlocking check 20 %; lock again below 80 % of the last 50 checked (at least 20).
-export const RULE = { need: 45, of: 50, check: .2, relock: .8, min: 20 };
+export const RULE = { need: 45, of: 50, check: .2, relock: .8, min: 20, twoOf: 5 };
+// Second scenario: mosaic is held back for 8 days, then makes up 15 of every 50 photos.
+export function lateMosaic(y) { const M = [], O = []; y.forEach((c, i) => (c === 2 ? M : O).push(i)); const o = O.slice(0, 400); let s = 7; const r = n => (s = (s * 16807) % 2147483647) % n; for (let d = 0; d < 7; d++) { const t = [...M.slice(d * 15, d * 15 + 15), ...O.slice(400 + d * 35, 435 + d * 35)]; for (let i = t.length - 1; i > 0; i--) { const j = r(i + 1); [t[i], t[j]] = [t[j], t[i]]; } o.push(...t); } return o; }
 export class District {
-  constructor(ref, X, y, rnd, start) { Object.assign(this, { ref, X, y, rnd, start, sys: start, open: false, hist: [], chk: [], L: [], day: 0, r: 0, log: [] }); }
+  constructor(ref, X, y, rnd, start, order) { Object.assign(this, { ref, X, y, rnd, start, order: order ?? y.map((_, i) => i), fresh: {}, sys: start, open: false, hist: [], chk: [], L: [], day: 0, r: 0, log: [] }); }
   step() {
-    const d = this.day, ix = [...Array(50).keys()].map(i => d * 50 + i), ph = ix.map(i => { const a = ask(this.sys, this.X, i), ok = a.name === this.y[i]; let toExpert = true, toGrower = false; if (this.open) { const c = this.rnd[this.r++] < RULE.check; toGrower = a.pass; toExpert = !a.pass || c; } return { i, ...a, ok, toExpert, toGrower }; }), wasOpen = this.open;
+    const d = this.day, ix = this.order.slice(d * 50, d * 50 + 50), ph = ix.map(i => { const a = ask(this.sys, this.X, i), ok = a.name === this.y[i]; let toExpert = true, toGrower = false; if (this.open) { const c = this.rnd[this.r++] < RULE.check; toGrower = a.pass; toExpert = !a.pass || c; } return { i, ...a, ok, toExpert, toGrower }; }), wasOpen = this.open;
     if (wasOpen) ph.forEach(p => p.pass && p.toExpert && this.chk.push(p.ok)); else ph.forEach(p => p.pass && this.hist.push(p.ok));
     ph.forEach(p => p.toExpert && this.L.push(p.i)); this.sys = build(this.ref, rows(this.X, this.L), this.L.map(i => this.y[i]), this.start, this.sys.m);
-    const last = this.hist.slice(-50), right = last.filter(Boolean).length, cl = this.chk.slice(-50); let event = null;
-    if (!this.open && last.length >= 50 && right >= RULE.need) { this.open = true; this.chk = []; event = "unlock"; } else if (this.open && cl.length >= RULE.min && cl.filter(Boolean).length / cl.length < RULE.relock) { this.open = false; this.hist = []; event = "lock"; }
-    this.day++; const e = { day: this.day, wasOpen, open: this.open, event, right, seen: last.length, chk: cl.length, chkRight: cl.filter(Boolean).length, labels: this.L.length, answered: ph.filter(p => p.toGrower).length, wrong: ph.filter(p => p.toGrower && !p.ok).length, noLockWrong: ph.filter(p => p.pass && !p.ok).length, photos: ph }; this.log.push(e); return e;
+    const last = this.hist.slice(-50), right = last.filter(Boolean).length, cl = this.chk.slice(-50), cnt = {}; let event = null, why = null; this.L.forEach(i => cnt[this.y[i]] = (cnt[this.y[i]] ?? 0) + 1);
+    const nw = Object.keys(cnt).filter(c => (this.fresh[c] ?? 0) < RULE.twoOf && cnt[c] - (this.fresh[c] ?? 0) >= 2);
+    if (!this.open && last.length >= 50 && right >= RULE.need) { this.open = true; this.chk = []; this.fresh = cnt; event = "unlock"; } else if (this.open && nw.length) { this.open = false; this.hist = []; event = "lock"; why = +nw[0]; } else if (this.open && cl.length >= RULE.min && cl.filter(Boolean).length / cl.length < RULE.relock) { this.open = false; this.hist = []; event = "lock"; }
+    this.day++; const e = { day: this.day, wasOpen, open: this.open, event, why, right, seen: last.length, chk: cl.length, chkRight: cl.filter(Boolean).length, labels: this.L.length, answered: ph.filter(p => p.toGrower).length, wrong: ph.filter(p => p.toGrower && !p.ok).length, noLockWrong: ph.filter(p => p.pass && !p.ok).length, photos: ph }; this.log.push(e); return e;
   }
 }
 export function decode(buf, meta) { const q = new Int16Array(buf), X = Float32Array.from(q, v => v * meta.scale), nb = meta.n_base; return { ref: { X: X.subarray(0, nb * DIM), y: meta.y.slice(0, nb), us: [...Array(nb).keys()].filter(i => meta.src[i] === 1) }, X: X.subarray(nb * DIM), y: meta.y.slice(nb) }; }

@@ -4,7 +4,7 @@ from scipy.sparse.csgraph import connected_components
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold
 H = os.path.dirname(os.path.abspath(__file__))
-D3 = os.environ.get("STAGE3_OUT", os.path.join(H, "..", "분석_3단계", "out"))
+D3 = os.environ.get("STAGE3_OUT", os.path.join(H, "stage3_out"))
 nrm = lambda a: a / np.linalg.norm(a, axis=1, keepdims=True)
 _m = list(csv.DictReader(open(f"{D3}/images_stage3.csv")))
 src = np.array([r["source"] for r in _m]); cls = np.array([r["cls"] for r in _m]).astype("<U16"); F = nrm(np.load(f"{D3}/features_stage3.npz")["f2"])
