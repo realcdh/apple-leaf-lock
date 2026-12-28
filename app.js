@@ -5,10 +5,11 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => { documen
 const thumb = i => `background-image:url(data/day${String(Math.floor(i / 50)).padStart(2, "0")}.jpg);background-position:${(i % 10) / 9 * 100}% ${Math.floor(i % 50 / 10) / 4 * 100}%`;
 const SRC = ["lab photo", "US orchard", "Kashmir"];
 const refs = r => `<div class="refs">${r.map(([, w]) => !w ? "" : "kashmir" in w ? `<div style="${thumb(w.kashmir)}" title="Kashmir photo, expert label: ${nm(w.y)}"></div>` : `<div>${SRC[w.src]}</div>`).join("")}</div>`;
-const why = (p, td, tc) => `<div class="chk"><span>${p.okDist ? "✓" : "✗"}</span><span>${p.okDist ? "Looks like" : "Does not look enough like"} its reference photos of this name <span class="small">(similarity ${p.dist.toFixed(2)}, needs ${td.toFixed(2)})</span></span><span>${p.okConf ? "✓" : "✗"}</span><span>${p.okConf ? "Confident enough" : "Not confident enough"} <span class="small">(${pct(p.conf)}, needs ${pct(tc)})</span></span></div>`;
+const dn = c => CLASSES[c] === "healthy" ? "Healthy leaf" : nm(c);
+const why = (p, td, tc) => `<div class="chk"><span>${p.okDist ? "✓" : "✗"}</span><span>${p.okDist ? "Looks like" : "Does not look enough like"} its reference photos of this name <span class="small">(similarity ${p.dist.toFixed(2)}, needs ${td.toFixed(2)})</span></span><span>${p.okConf ? "✓" : "✗"}</span><span>${p.okConf ? "Confident enough" : "Not confident enough"} <span class="small">(${pct(p.conf)}, needs ${pct(tc)})</span></span>${p.held === undefined ? "" : `<span>✗</span><span>Could be ${dn(p.held).toLowerCase()}, which is not open in this district yet</span>`}</div>`;
 function detail(k) {
   const e = log.at(-1), p = e.photos[k]; document.querySelectorAll(".ph").forEach((b, j) => b.setAttribute("aria-pressed", j === k));
-  const head = p.toGrower ? nm(p.name) : e.wasOpen ? "I can’t tell" : "Waiting for the expert", sub = p.toGrower ? "The grower got this answer from the app." : e.wasOpen ? "The app refused, so the expert answered." : "The district was locked, so the grower got the expert’s answer.";
+  const head = p.toGrower ? nm(p.name) : e.wasOpen ? "I can’t tell" : "Waiting for the expert", sub = p.toGrower ? "The grower got this answer from the app." : e.wasOpen ? p.pass ? "The app held it back, so the expert answered." : "The app refused, so the expert answered." : "The district was locked, so the grower got the expert’s answer.";
   $("det").innerHTML = `<h3>Photo ${k + 1}, day ${e.day}</h3><div class="ph" style="width:128px;${thumb(p.i)}"></div><p class="ans" style="margin-top:10px">${head}</p><p class="small">${sub}</p><p style="margin:8px 0 0">App’s own guess: <b>${nm(p.name)}</b><br>Plant pathologist’s label: <b>${nm(truth[p.i])}</b></p>${why(p, e.td, e.tc)}<div class="small">Closest reference photos for that guess</div>${refs(p.refs)}`;
 }
 function chart() {
@@ -19,7 +20,8 @@ function chart() {
 }
 function lock(e) {
   const o = e && e.open, rl = e && e.event === "lock", r = e && !rl ? e.right : 0; $("lc").className = "card " + (o ? "yes" : "no"); $("lk").className = "lock " + (o ? "yes" : "no"); $("lk").textContent = o ? "District open" : "District locked";
-  $("lt").textContent = o ? "The app answers photos that pass both checks. The expert still re-checks one answer in five." : "Every photo goes to the expert.";
+  $("lt").textContent = o ? "The app answers photos that pass both checks and are unlikely to be a closed disease. The expert still re-checks one answer in five." : "Every photo goes to the expert.";
+  const cd = e ? e.closed : []; $("cl").textContent = !e ? "" : cd.length ? "Still closed: " + cd.map(x => `${dn(x.c)} (${x.labels < 30 ? `${x.labels} of 30 labels` : `${x.right} of last ${x.seen} right, 18 of 20 needed`})`).join(", ") + "." : "Every disease named here is open.";
   const c = o && e.chk ? e.chkRight : r, s = o && e.chk ? e.chk : e && !rl ? e.seen : 0; $("ms").style.width = (s ? c / (o ? s : Math.max(50, s)) * 100 : 0) + "%";
   $("tick").style.left = o ? "80%" : "90%"; $("mt").textContent = rl ? "The count starts again. 45 of the last 50 needed." : !e ? "0 of the last 50 right. 45 needed." : e.event === "unlock" ? `Opened today: ${r} of the last ${e.seen} right.` : o ? `${e.chkRight} of the last ${e.chk} re-checked answers right. Locks again below 80%.` : `${r} of the last ${e.seen} right. 45 of 50 needed.`;
 }

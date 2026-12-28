@@ -2,7 +2,7 @@ import { decode, build, ask, District, rows, lateMosaic, DIM } from "./core.js";
 import * as ort from "./vendor/ort.wasm.min.mjs";
 ort.env.wasm.wasmPaths = new URL("./vendor/", import.meta.url).href; ort.env.wasm.numThreads = 1;
 let D, meta, start, dist, sess, full; const N0 = 400;
-const slim = p => ({ i: p.i, name: p.name, conf: p.conf, dist: p.dist, okDist: p.okDist, okConf: p.okConf, pass: p.pass, ok: p.ok, toExpert: p.toExpert, toGrower: p.toGrower, refs: p.refs });
+const slim = p => ({ i: p.i, name: p.name, conf: p.conf, dist: p.dist, okDist: p.okDist, okConf: p.okConf, pass: p.pass, held: p.held, ok: p.ok, toExpert: p.toExpert, toGrower: p.toGrower, refs: p.refs });
 const where = (s, j, L = dist.L) => j < 0 ? null : j < s.nb ? { src: meta.src[j], y: s.yT[j] } : { kashmir: L[j - s.nb], y: s.yT[j] };
 async function model() {
   if (sess) return; const r = await fetch("model/dinov2_int8.onnx"), n = 24427763, rd = r.body.getReader(), b = new Uint8Array(n); let o = 0;
